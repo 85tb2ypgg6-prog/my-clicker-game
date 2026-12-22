@@ -1,0 +1,1772 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>シンプル放置クリッカー</title>
+  <style>
+    :root {
+      --bg-color: #1e1e2e;
+      --card-bg: #2b2b3d;
+      --item-bg: #313244;
+      --text-main: #cdd6f4;
+      --text-muted: #a6adc8;
+      --accent-green: #a6e3a1;
+      --accent-blue: #89b4fa;
+      --accent-yellow: #f9e2af;
+      --accent-pink: #f38ba8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 440px;
+      background-color: var(--card-bg);
+      padding: 24px;
+      border-radius: 22px;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    /* 画面シェイク（クリティカル・宝箱ゲット時） */
+    @keyframes screenShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-4px, 3px); }
+      40% { transform: translate(4px, -3px); }
+      60% { transform: translate(-3px, -2px); }
+      80% { transform: translate(3px, 2px); }
+    }
+
+    .container.shake {
+      animation: screenShake 0.18s ease-out;
+    }
+
+    /* フィーバータイム時のレインボー発光 */
+    @keyframes feverGlow {
+      0% { border-color: #f38ba8; box-shadow: 0 0 28px rgba(243, 139, 168, 0.55); }
+      33% { border-color: #f9e2af; box-shadow: 0 0 28px rgba(249, 226, 175, 0.55); }
+      66% { border-color: #a6e3a1; box-shadow: 0 0 28px rgba(166, 227, 161, 0.55); }
+      100% { border-color: #89b4fa; box-shadow: 0 0 28px rgba(137, 180, 250, 0.55); }
+    }
+
+    .container.fever-active {
+      border-width: 2px;
+      animation: feverGlow 0.9s linear infinite alternate;
+    }
+
+    /* 確変（ぷちゅん後5回30%モード）の激アツ画面演出 */
+    @keyframes stGlow {
+      0% {
+        border-color: #f9e2af;
+        box-shadow: 0 0 38px rgba(249, 226, 175, 0.85), inset 0 0 24px rgba(243, 139, 168, 0.25);
+        background-color: #36253b;
+      }
+      100% {
+        border-color: #f38ba8;
+        box-shadow: 0 0 46px rgba(243, 139, 168, 0.95), inset 0 0 28px rgba(249, 226, 175, 0.35);
+        background-color: #2b2038;
+      }
+    }
+
+    .container.st-active {
+      border-width: 3px;
+      animation: stGlow 0.45s ease-in-out infinite alternate;
+    }
+
+    /* 確変状態バナー＆説明 */
+    .st-banner {
+      display: none;
+      margin-bottom: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, rgba(249, 226, 175, 0.22), rgba(243, 139, 168, 0.28));
+      border: 1px solid var(--accent-yellow);
+      color: #fff;
+      font-weight: 800;
+      text-align: center;
+      box-shadow: 0 0 18px rgba(249, 226, 175, 0.4);
+      animation: pulseText 0.4s infinite alternate;
+    }
+
+    .st-banner.active {
+      display: block;
+    }
+
+    .st-banner-title {
+      font-size: 0.98rem;
+      color: var(--accent-yellow);
+      text-shadow: 0 0 10px rgba(249, 226, 175, 0.8);
+    }
+
+    .st-banner-desc {
+      font-size: 0.75rem;
+      color: #cdd6f4;
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    /* 確変中のメインボタン変化 */
+    .main-btn.st-active {
+      background: linear-gradient(135deg, #f9e2af, #f38ba8, #cba6f7);
+      box-shadow: 0 6px 0 #b05c7a, 0 0 26px rgba(249, 226, 175, 0.75);
+      color: #11111b;
+    }
+
+    /* フィーバーゲージ＆コンボ表示 */
+    .fever-wrapper {
+      margin-bottom: 12px;
+      text-align: left;
+    }
+
+    .fever-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .fever-status {
+      color: var(--text-muted);
+    }
+
+    .fever-status.active {
+      color: var(--accent-pink);
+      text-shadow: 0 0 8px rgba(243, 139, 168, 0.7);
+      animation: pulseText 0.4s infinite alternate;
+    }
+
+    @keyframes pulseText {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    .combo-badge {
+      color: var(--accent-yellow);
+      font-weight: 800;
+    }
+
+    .fever-bar-track {
+      height: 10px;
+      background-color: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .fever-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #89b4fa, #f9e2af, #f38ba8);
+      border-radius: 999px;
+      transition: width 0.1s linear;
+    }
+
+    .fever-bar-fill.active {
+      background: linear-gradient(90deg, #f38ba8, #f9e2af, #a6e3a1, #89b4fa);
+      box-shadow: 0 0 12px rgba(243, 139, 168, 0.8);
+    }
+
+    /* ランダム出現のボーナス宝箱 */
+    .bonus-chest {
+      position: fixed;
+      font-size: 2.6rem;
+      cursor: pointer;
+      z-index: 1500;
+      filter: drop-shadow(0 0 14px rgba(249, 226, 175, 0.9));
+      animation: chestBounce 0.6s infinite alternate ease-in-out;
+      user-select: none;
+    }
+
+    @keyframes chestBounce {
+      from { transform: scale(1) rotate(-6deg); }
+      to { transform: scale(1.18) rotate(6deg); }
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .header h1 {
+      font-size: 1.25rem;
+      margin: 0;
+      color: #ffffff;
+    }
+
+    .sound-btn {
+      background-color: var(--item-bg);
+      color: var(--text-main);
+      border: 1px solid #45475a;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s, transform 0.08s;
+    }
+
+    .sound-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* スコア表示エリア（ビジュアル金庫） */
+    .score-wrapper {
+      background-color: rgba(17, 17, 27, 0.55);
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.08s ease-out, border-color 0.2s, box-shadow 0.2s;
+    }
+
+    /* クリック時の「ポンッ」と弾む演出 */
+    .score-wrapper.pop {
+      transform: scale(1.03);
+      border-color: rgba(249, 226, 175, 0.65);
+      box-shadow: 0 0 22px rgba(249, 226, 175, 0.25);
+    }
+
+    /* クリティカル（10倍）時の特別な演出 */
+    .score-wrapper.crit-pop {
+      transform: scale(1.07);
+      border-color: var(--accent-pink);
+      box-shadow: 0 0 32px rgba(243, 139, 168, 0.65);
+    }
+
+    .floating-text.critical {
+      font-size: 1.95rem;
+      color: var(--accent-pink);
+      text-shadow: 0 0 14px rgba(243, 139, 168, 0.9), 0 2px 8px rgba(0, 0, 0, 0.8);
+      animation: floatUpCrit 0.95s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+    }
+
+    @keyframes floatUpCrit {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.7);
+      }
+      20% {
+        transform: translate(-50%, -70px) scale(1.45);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -155px) scale(1.2);
+      }
+    }
+
+    /* ビジュアル金庫のティア進捗バー＆積み上げエリア */
+    .tier-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .tier-badge,
+    .tier-next-badge {
+      font-size: 1.25rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .tier-next-badge {
+      opacity: 0.55;
+    }
+
+    .tier-bar-track {
+      flex: 1;
+      height: 10px;
+      background-color: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .tier-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-yellow), var(--accent-green));
+      border-radius: 999px;
+      transition: width 0.2s ease-out;
+      box-shadow: 0 0 10px rgba(166, 227, 161, 0.5);
+    }
+
+    .vault-arena {
+      position: relative;
+      height: 112px;
+      background: radial-gradient(circle at 50% 100%, rgba(249, 226, 175, 0.12), rgba(17, 17, 27, 0.65) 70%);
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .vault-empty-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      opacity: 0.22;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .vault-item {
+      position: absolute;
+      font-size: 1.35rem;
+      line-height: 1;
+      transform: translateX(-50%) rotate(var(--rot, 0deg));
+      pointer-events: none;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+      animation: vaultDrop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes vaultDrop {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -22px) rotate(var(--rot, 0deg)) scale(0.6);
+      }
+      100% {
+        opacity: 1;
+        transform: translate(-50%, 0) rotate(var(--rot, 0deg)) scale(1);
+      }
+    }
+
+    /* 自動収益の視覚的パルス・スピードメーター */
+    .cps-visual {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      padding: 6px 10px;
+      background-color: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+    }
+
+    .cps-dots {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .cps-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: #45475a;
+      transition: background-color 0.2s, box-shadow 0.2s;
+    }
+
+    .cps-dot.active {
+      background-color: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+      animation: pulseDot 1.1s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 0.7; }
+      50% { transform: scale(1.35); opacity: 1; }
+    }
+
+    .cps-gear {
+      font-size: 1.05rem;
+      display: inline-block;
+      opacity: 0.35;
+    }
+
+    .cps-gear.spinning {
+      opacity: 1;
+      animation: spinGear var(--spin-dur, 2s) linear infinite;
+    }
+
+    @keyframes spinGear {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .sub-info {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 数値スコア表示 */
+    .numeric-score {
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: var(--accent-yellow);
+      margin-bottom: 10px;
+      text-shadow: 0 2px 10px rgba(249, 226, 175, 0.2);
+      letter-spacing: 0.02em;
+    }
+
+    .numeric-sub {
+      font-size: 0.78rem;
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .item-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-end;
+    }
+
+    .mult-btn {
+      padding: 5px 10px;
+      background-color: #cba6f7;
+      color: #11111b;
+      font-weight: 700;
+      font-size: 0.72rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      min-width: 108px;
+      transition: transform 0.08s, filter 0.15s, background-color 0.2s;
+    }
+
+    .mult-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .mult-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .mult-btn:disabled {
+      background-color: #45475a;
+      color: #7f849c;
+      cursor: not-allowed;
+    }
+
+    .mult-badge {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 6px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      background-color: rgba(203, 166, 247, 0.2);
+      color: #cba6f7;
+      border-radius: 999px;
+      border: 1px solid rgba(203, 166, 247, 0.35);
+    }
+
+    /* メインボタン */
+    .main-btn {
+      width: 100%;
+      padding: 20px;
+      font-size: 1.35rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #89b4fa, #b4befe);
+      color: #11111b;
+      border: none;
+      border-radius: 16px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #5872b0, 0 12px 20px rgba(137, 180, 250, 0.25);
+      transition: transform 0.06s, box-shadow 0.06s, filter 0.15s;
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .main-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .main-btn:active {
+      transform: translateY(4px) scale(0.98);
+      box-shadow: 0 2px 0 #5872b0, 0 4px 10px rgba(137, 180, 250, 0.2);
+    }
+
+    /* ショップエリア */
+    .shop {
+      text-align: left;
+      border-top: 1px solid #45475a;
+      padding-top: 18px;
+    }
+
+    .shop-title {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin: 0 0 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .shop-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: var(--item-bg);
+      padding: 14px 16px;
+      border-radius: 14px;
+      margin-bottom: 12px;
+      border: 1px solid transparent;
+      transition: transform 0.12s, background-color 0.2s, border-color 0.2s;
+    }
+
+    /* 購入時のフラッシュ・バウンド演出 */
+    @keyframes buyFlash {
+      0% {
+        transform: scale(1);
+        background-color: #45475a;
+        border-color: var(--accent-green);
+        box-shadow: 0 0 18px rgba(166, 227, 161, 0.55);
+      }
+      40% {
+        transform: scale(1.03);
+      }
+      100% {
+        transform: scale(1);
+        background-color: var(--item-bg);
+        border-color: transparent;
+        box-shadow: none;
+      }
+    }
+
+    .shop-item.bought {
+      animation: buyFlash 0.35s ease-out;
+    }
+
+    .item-info {
+      font-size: 0.9rem;
+    }
+
+    .item-name {
+      font-weight: 700;
+      color: var(--accent-yellow);
+      margin-bottom: 2px;
+    }
+
+    .item-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .buy-btn {
+      padding: 10px 14px;
+      background-color: var(--accent-green);
+      color: #11111b;
+      font-weight: 700;
+      font-size: 0.85rem;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      min-width: 108px;
+      transition: transform 0.08s, filter 0.15s, background-color 0.2s;
+    }
+
+    .buy-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .buy-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .buy-btn:disabled {
+      background-color: #45475a;
+      color: #7f849c;
+      cursor: not-allowed;
+    }
+
+    /* フッター・リセットボタン */
+    .footer-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 16px;
+      padding-top: 8px;
+    }
+
+    .save-status {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      opacity: 0.8;
+    }
+
+    .reset-btn {
+      background: transparent;
+      border: 1px solid rgba(243, 139, 168, 0.5);
+      color: var(--accent-pink);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    .reset-btn:hover {
+      background-color: rgba(243, 139, 168, 0.12);
+    }
+
+    /* 浮き上がるテキスト（floating-text） */
+    .floating-text {
+      position: fixed;
+      font-weight: 800;
+      font-size: 1.35rem;
+      color: var(--accent-yellow);
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      z-index: 1000;
+      animation: floatUp 0.75s ease-out forwards;
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.9);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -125px) scale(1.35);
+      }
+    }
+
+    /* パーティクル */
+    .particle {
+      position: fixed;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* カスタム確認モーダル（alert/confirm代替） */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(17, 17, 27, 0.75);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 2000;
+      padding: 16px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-box {
+      background-color: var(--card-bg);
+      padding: 24px;
+      border-radius: 18px;
+      max-width: 320px;
+      width: 100%;
+      text-align: center;
+      border: 1px solid #45475a;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-box p {
+      margin: 0 0 20px;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .modal-btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .modal-cancel {
+      background-color: #45475a;
+      color: #cdd6f4;
+    }
+
+    .modal-confirm {
+      background-color: var(--accent-pink);
+      color: #11111b;
+    }
+
+    /* --- 1%超激レア：ぷちゅん（ブラックアウト）演出 --- */
+    .puchun-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: #000000;
+      z-index: 9999;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .puchun-overlay.active {
+      display: flex;
+      animation: puchunFade 1.9s ease-out forwards;
+    }
+
+    @keyframes puchunFade {
+      0% { opacity: 1; }
+      78% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    /* ブラウン管の電源が落ちるような「ぷちゅん」の線 */
+    .puchun-line {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background: #ffffff;
+      animation: crtOff 0.42s cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+    }
+
+    @keyframes crtOff {
+      0% { transform: scaleY(1) scaleX(1); opacity: 0.9; }
+      45% { transform: scaleY(0.015) scaleX(1); opacity: 1; }
+      85% { transform: scaleY(0.015) scaleX(0.02); opacity: 1; }
+      100% { transform: scaleY(0) scaleX(0); opacity: 0; }
+    }
+
+    /* 暗転後に出る「10,000倍」の文字 */
+    .puchun-text {
+      position: relative;
+      z-index: 2;
+      font-size: 3.1rem;
+      font-weight: 900;
+      text-align: center;
+      background: linear-gradient(90deg, #f38ba8, #f9e2af, #a6e3a1, #89b4fa, #cba6f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 22px rgba(249, 226, 175, 0.95));
+      opacity: 0;
+      animation: puchunTextPop 1.45s cubic-bezier(0.18, 0.89, 0.32, 1.28) 0.42s forwards;
+    }
+
+    .puchun-amount {
+      position: relative;
+      z-index: 2;
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: #f9e2af;
+      text-shadow: 0 0 18px rgba(249, 226, 175, 0.9);
+      margin-top: 10px;
+      opacity: 0;
+      animation: puchunTextPop 1.45s cubic-bezier(0.18, 0.89, 0.32, 1.28) 0.55s forwards;
+    }
+
+    @keyframes puchunTextPop {
+      0% { opacity: 0; transform: scale(0.3) rotate(-6deg); }
+      25% { opacity: 1; transform: scale(1.2) rotate(2deg); }
+      75% { opacity: 1; transform: scale(1.0) rotate(0deg); }
+      100% { opacity: 0; transform: scale(1.35) rotate(0deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>シンプル放置クリッカー</h1>
+      <button class="sound-btn" id="sound-toggle">🔊 ON</button>
+    </div>
+
+    <!-- スコア表示（ビジュアル金庫） -->
+    <div class="score-wrapper" id="score-wrapper">
+      <div class="numeric-score">¥<span id="money-display">0</span></div>
+      <div class="tier-header">
+        <span class="tier-badge" id="tier-current" title="現在のランク">🪙</span>
+        <div class="tier-bar-track">
+          <div class="tier-bar-fill" id="tier-bar-fill"></div>
+        </div>
+        <span class="tier-next-badge" id="tier-next" title="次のランク">💵</span>
+      </div>
+
+      <div class="vault-arena" id="vault-arena">
+        <div class="vault-empty-hint" id="vault-empty-hint">🏦</div>
+      </div>
+
+      <div class="cps-visual">
+        <div class="sub-info">
+          <span class="cps-gear" id="cps-gear">⚙️</span>
+          <div class="cps-dots" id="cps-dots">
+            <span class="cps-dot"></span>
+            <span class="cps-dot"></span>
+            <span class="cps-dot"></span>
+            <span class="cps-dot"></span>
+            <span class="cps-dot"></span>
+          </div>
+          <span class="numeric-sub">+¥<span id="cps-display">0</span>/秒</span>
+        </div>
+        <div class="sub-info" title="クリック力">
+          <span id="cpc-visual">👆</span>
+          <span class="numeric-sub">+¥<span id="cpc-display">1</span>/回</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- フィーバーゲージ＆コンボ表示 -->
+    <div class="fever-wrapper">
+      <div class="fever-label-row">
+        <span class="fever-status" id="fever-status">🔥 FEVER ゲージ</span>
+        <span class="combo-badge" id="combo-badge"></span>
+      </div>
+      <div class="fever-bar-track">
+        <div class="fever-bar-fill" id="fever-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- 確変（ぷちゅん後5回30%モード）バナー -->
+    <div class="st-banner" id="st-banner">
+      <div class="st-banner-title" id="st-banner-title">⚡ 確変中！あと 5 回 ⚡</div>
+      <div class="st-banner-desc">次の5プッシュはぷちゅん（10,000倍）確率が 30% に超UP！</div>
+    </div>
+
+    <!-- メインボタン -->
+    <button class="main-btn" id="click-btn">稼ぐ！</button>
+
+    <!-- ショップ -->
+    <div class="shop">
+      <div class="shop-title">アップグレードショップ</div>
+
+      <div class="shop-item" id="item-click">
+        <div class="item-info">
+          <div class="item-name">クリック強化 (Lv.<span id="click-lv">1</span>)<span class="mult-badge" id="click-mult-badge">×1</span></div>
+          <div class="item-desc">クリック量 +<span id="click-unit">1</span></div>
+        </div>
+        <div class="item-actions">
+          <button class="buy-btn" id="buy-click">Lv+1: ¥<span id="click-cost">10</span></button>
+          <button class="mult-btn" id="buy-click-mult">効果×2: ¥<span id="click-mult-cost">150</span></button>
+        </div>
+      </div>
+
+      <div class="shop-item" id="item-auto">
+        <div class="item-info">
+          <div class="item-name">自動バイト (Lv.<span id="auto-lv">0</span>)<span class="mult-badge" id="auto-mult-badge">×1</span></div>
+          <div class="item-desc">秒間 +<span id="auto-unit">1</span> / 個</div>
+        </div>
+        <div class="item-actions">
+          <button class="buy-btn" id="buy-auto">Lv+1: ¥<span id="auto-cost">25</span></button>
+          <button class="mult-btn" id="buy-auto-mult">効果×2: ¥<span id="auto-mult-cost">250</span></button>
+        </div>
+      </div>
+
+      <div class="shop-item" id="item-factory">
+        <div class="item-info">
+          <div class="item-name">自動工場 (Lv.<span id="factory-lv">0</span>)<span class="mult-badge" id="factory-mult-badge">×1</span></div>
+          <div class="item-desc">秒間 +<span id="factory-unit">10</span> / 個</div>
+        </div>
+        <div class="item-actions">
+          <button class="buy-btn" id="buy-factory">Lv+1: ¥<span id="factory-cost">200</span></button>
+          <button class="mult-btn" id="buy-factory-mult">効果×2: ¥<span id="factory-mult-cost">1.5K</span></button>
+        </div>
+      </div>
+
+      <div class="shop-item" id="item-fund">
+        <div class="item-info">
+          <div class="item-name">投資ファンド (Lv.<span id="fund-lv">0</span>)<span class="mult-badge" id="fund-mult-badge">×1</span></div>
+          <div class="item-desc">秒間 +<span id="fund-unit">50</span> / 個</div>
+        </div>
+        <div class="item-actions">
+          <button class="buy-btn" id="buy-fund">Lv+1: ¥<span id="fund-cost">1.0K</span></button>
+          <button class="mult-btn" id="buy-fund-mult">効果×2: ¥<span id="fund-mult-cost">8.0K</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- セーブ状態 & 初期化 -->
+    <div class="footer-actions">
+      <span class="save-status" id="save-status">自動セーブ待機中</span>
+      <button class="reset-btn" id="reset-btn">データ初期化</button>
+    </div>
+  </div>
+
+  <!-- 初期化確認モーダル -->
+  <div class="modal-overlay" id="reset-modal">
+    <div class="modal-box">
+      <p>セーブデータをすべて初期化して、最初からやり直しますか？</p>
+      <div class="modal-buttons">
+        <button class="modal-btn modal-cancel" id="modal-cancel">キャンセル</button>
+        <button class="modal-btn modal-confirm" id="modal-confirm">初期化する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1%ぷちゅん演出用オーバーレイ -->
+  <div class="puchun-overlay" id="puchun-overlay">
+    <div class="puchun-line" id="puchun-line"></div>
+    <div class="puchun-text">⚡ 10,000倍!! ⚡</div>
+    <div class="puchun-amount" id="puchun-amount">+¥0</div>
+  </div>
+
+  <script>
+    const SAVE_KEY = 'simpleClickerSave_v2';
+
+    // 初期状態
+    const defaultState = {
+      money: 0,
+      clickPower: 1,
+      clickLv: 1,
+      clickCost: 10,
+      clickMult: 1,
+      clickMultCost: 150,
+      autoLv: 0,
+      autoCost: 25,
+      autoMult: 1,
+      autoMultCost: 250,
+      factoryLv: 0,
+      factoryCost: 200,
+      factoryMult: 1,
+      factoryMultCost: 1500,
+      fundLv: 0,
+      fundCost: 1000,
+      fundMult: 1,
+      fundMultCost: 8000,
+      soundEnabled: true
+    };
+
+    let state = { ...defaultState };
+
+    // --- Web Audio API（効果音合成） ---
+    let audioCtx = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    // クリック音（軽快なポコッという合成音）
+    function playClickSound(comboCount = 0) {
+      if (!state.soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      // コンボ数に応じて音程が少しずつ上昇する（最大12段階）
+      const pitchStep = Math.min(12, comboCount);
+      const baseFreq = 520 * Math.pow(1.05, pitchStep);
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, ctx.currentTime + 0.06);
+
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.08);
+    }
+
+    // フィーバー突入音（ファンファーレ風）
+    function playFeverSound() {
+      if (!state.soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now + i * 0.06);
+        gain.gain.setValueAtTime(0.08, now + i * 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.06);
+        osc.stop(now + i * 0.06 + 0.35);
+      });
+    }
+
+    // クリティカル（10倍）時の特別な効果音
+    function playCritSound() {
+      if (!state.soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const freqs = [587.33, 880, 1174.66]; // D5, A5, D6
+      freqs.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.045);
+
+        gain.gain.setValueAtTime(0.16, now + i * 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.045 + 0.25);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.045);
+        osc.stop(now + i * 0.045 + 0.25);
+      });
+    }
+
+    // 購入音（上昇するチャイム音）
+    function playBuySound() {
+      if (!state.soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, now); // C5
+      osc.frequency.setValueAtTime(659.25, now + 0.06); // E5
+      osc.frequency.setValueAtTime(783.99, now + 0.12); // G5
+
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    }
+
+    // 1%ぷちゅん（10,000倍）専用効果音
+    function playPuchunSound() {
+      if (!state.soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      // 1. 電源オフの「ぷちゅん！」（急降下する音）
+      const dropOsc = ctx.createOscillator();
+      const dropGain = ctx.createGain();
+      dropOsc.type = 'sawtooth';
+      dropOsc.frequency.setValueAtTime(950, now);
+      dropOsc.frequency.exponentialRampToValueAtTime(45, now + 0.26);
+      dropGain.gain.setValueAtTime(0.24, now);
+      dropGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      dropOsc.connect(dropGain);
+      dropGain.connect(ctx.destination);
+      dropOsc.start(now);
+      dropOsc.stop(now + 0.32);
+
+      // 2. 暗転明けの「ジャーン！」（豪華な和音）
+      const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+      chord.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + 0.42 + i * 0.03);
+        gain.gain.setValueAtTime(0.16, now + 0.42 + i * 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + 0.42 + i * 0.03);
+        osc.stop(now + 1.35);
+      });
+    }
+
+    // ぷちゅん演出の発動
+    function triggerPuchunEffect(gainAmount) {
+      const overlay = document.getElementById('puchun-overlay');
+      const amountEl = document.getElementById('puchun-amount');
+      const lineEl = document.getElementById('puchun-line');
+      if (!overlay || !amountEl || !lineEl) return;
+
+      amountEl.textContent = `+¥${formatNumber(gainAmount)}`;
+
+      // アニメーションを毎回最初から再生させるためのリセット
+      overlay.classList.remove('active');
+      lineEl.style.animation = 'none';
+      void overlay.offsetWidth;
+      lineEl.style.animation = '';
+      overlay.classList.add('active');
+
+      playPuchunSound();
+      shakeScreen();
+
+      setTimeout(() => {
+        overlay.classList.remove('active');
+      }, 1950);
+    }
+
+    function updateSoundUI() {
+      const btn = document.getElementById('sound-toggle');
+      if (btn) {
+        btn.textContent = state.soundEnabled ? '🔊 ON' : '🔇 OFF';
+      }
+    }
+
+    // 大きな数値を読みやすく整形
+    function formatNumber(num) {
+      if (num >= 1_000_000) return (num / 1_000_000).toFixed(1) + 'M';
+      if (num >= 1_000) return (num / 1_000).toFixed(1) + 'K';
+      return Math.floor(num).toLocaleString();
+    }
+
+    // 秒間の自動増加量（CPS）
+    function getCps() {
+      return (state.autoLv * 1 * state.autoMult)
+        + (state.factoryLv * 10 * state.factoryMult)
+        + (state.fundLv * 50 * state.fundMult);
+    }
+
+    // 1クリックあたりの増加量（倍率込み）
+    function getClickPower() {
+      return state.clickPower * state.clickMult;
+    }
+
+    // セーブ・ロード処理
+    function saveGame() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        const statusEl = document.getElementById('save-status');
+        if (statusEl) {
+          const now = new Date();
+          const timeStr = now.toTimeString().slice(0, 8);
+          statusEl.textContent = `自動セーブ済み (${timeStr})`;
+        }
+      } catch (e) {
+        // ストレージ制限等で保存できない場合は無視
+      }
+    }
+
+    function loadGame() {
+      try {
+        const saved = localStorage.getItem(SAVE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = { ...defaultState, ...parsed };
+        }
+      } catch (e) {
+        state = { ...defaultState };
+      }
+    }
+
+    // UI更新（ビジュアル金庫 & ティアバー）
+    const WEALTH_TIERS = [
+      { threshold: 0, icon: '🪙', nextIcon: '💵', pool: ['🪙'] },
+      { threshold: 50, icon: '💵', nextIcon: '🥇', pool: ['🪙', '💵'] },
+      { threshold: 300, icon: '🥇', nextIcon: '💎', pool: ['🪙', '💵', '🥇'] },
+      { threshold: 1500, icon: '💎', nextIcon: '👑', pool: ['💵', '🥇', '💎'] },
+      { threshold: 10000, icon: '👑', nextIcon: '🏰', pool: ['🥇', '💎', '👑'] },
+      { threshold: 50000, icon: '🏰', nextIcon: '✨', pool: ['💎', '👑', '🏆', '✨'] }
+    ];
+
+    let renderedVaultCount = 0;
+    let lastTierIndex = 0;
+
+    function getTierInfo(money) {
+      let idx = 0;
+      for (let i = WEALTH_TIERS.length - 1; i >= 0; i--) {
+        if (money >= WEALTH_TIERS[i].threshold) {
+          idx = i;
+          break;
+        }
+      }
+      const current = WEALTH_TIERS[idx];
+      const next = WEALTH_TIERS[idx + 1];
+      let progress = 100;
+      if (next) {
+        progress = Math.min(100, Math.max(0, ((money - current.threshold) / (next.threshold - current.threshold)) * 100));
+      }
+      return { idx, current, next, progress };
+    }
+
+    function updateVaultVisuals() {
+      const vault = document.getElementById('vault-arena');
+      const hint = document.getElementById('vault-empty-hint');
+      const { idx, current, next, progress } = getTierInfo(state.money);
+
+      document.getElementById('tier-current').textContent = current.icon;
+      document.getElementById('tier-next').textContent = next ? next.icon : '✨';
+      document.getElementById('tier-bar-fill').style.width = `${progress}%`;
+
+      // ティアが変わったら金庫の中身を入れ替えて豪華にする
+      if (idx !== lastTierIndex) {
+        vault.querySelectorAll('.vault-item').forEach(el => el.remove());
+        renderedVaultCount = 0;
+        lastTierIndex = idx;
+      }
+
+      // 現在の金額に応じたアイコンの目標数（対数スケールで最大42個まで積み上げ）
+      const targetCount = state.money < 1 ? 0 : Math.min(42, Math.floor(Math.log10(state.money + 1) * 9) + 1);
+      hint.style.opacity = targetCount > 0 ? '0' : '0.22';
+
+      // 不足分を追加
+      while (renderedVaultCount < targetCount) {
+        const el = document.createElement('span');
+        el.className = 'vault-item';
+        const pool = current.pool;
+        el.textContent = pool[Math.floor(Math.random() * pool.length)];
+
+        // 下からピラミッド状に積み上がるように座標計算
+        const layer = Math.floor(renderedVaultCount / 7);
+        const leftPct = 8 + Math.random() * 84;
+        const bottomPx = 6 + layer * 18 + Math.random() * 8;
+        const rot = (Math.random() - 0.5) * 32;
+
+        el.style.left = `${leftPct}%`;
+        el.style.bottom = `${bottomPx}px`;
+        el.style.setProperty('--rot', `${rot}deg`);
+        vault.appendChild(el);
+        renderedVaultCount++;
+      }
+
+      // リセットや購入で減った場合は上から減らす
+      while (renderedVaultCount > targetCount) {
+        const items = vault.querySelectorAll('.vault-item');
+        if (items.length > 0) {
+          items[items.length - 1].remove();
+        }
+        renderedVaultCount--;
+      }
+
+      // 自動収益のスピード（ギア回転＋インジケーターの点灯数）
+      const cps = getCps();
+      const gear = document.getElementById('cps-gear');
+      const dots = document.querySelectorAll('#cps-dots .cps-dot');
+      const activeDots = cps <= 0 ? 0 : Math.min(5, Math.floor(Math.log10(cps + 1) * 2) + 1);
+
+      dots.forEach((dot, i) => {
+        dot.classList.toggle('active', i < activeDots);
+      });
+
+      if (cps > 0) {
+        gear.classList.add('spinning');
+        const spinDur = Math.max(0.35, 3.0 - Math.log10(cps + 1) * 0.65);
+        gear.style.setProperty('--spin-dur', `${spinDur.toFixed(2)}s`);
+      } else {
+        gear.classList.remove('spinning');
+      }
+
+      // クリック力インジケーター
+      const cpcEl = document.getElementById('cpc-visual');
+      const powerIcons = Math.min(5, Math.floor(Math.log2(getClickPower() + 1)));
+      cpcEl.textContent = '👆'.repeat(Math.max(1, powerIcons));
+    }
+
+    function updateUI() {
+      try {
+        updateVaultVisuals();
+      } catch (e) {
+        console.error('Vault visual update error:', e);
+      }
+
+      // 数値スコア・秒間・クリック力の表示（確実に更新されるように最初に実行）
+      const moneyEl = document.getElementById('money-display');
+      const cpsEl = document.getElementById('cps-display');
+      const cpcEl = document.getElementById('cpc-display');
+      if (moneyEl) moneyEl.textContent = formatNumber(state.money);
+      if (cpsEl) cpsEl.textContent = formatNumber(getCps());
+      if (cpcEl) cpcEl.textContent = formatNumber(getClickPower());
+
+      // クリック強化
+      document.getElementById('click-lv').textContent = state.clickLv;
+      document.getElementById('click-mult-badge').textContent = `×${state.clickMult}`;
+      document.getElementById('click-unit').textContent = formatNumber(1 * state.clickMult);
+      document.getElementById('click-cost').textContent = formatNumber(state.clickCost);
+      document.getElementById('buy-click').disabled = state.money < state.clickCost;
+      document.getElementById('click-mult-cost').textContent = formatNumber(state.clickMultCost);
+      document.getElementById('buy-click-mult').disabled = state.money < state.clickMultCost;
+
+      // 自動バイト
+      document.getElementById('auto-lv').textContent = state.autoLv;
+      document.getElementById('auto-mult-badge').textContent = `×${state.autoMult}`;
+      document.getElementById('auto-unit').textContent = formatNumber(1 * state.autoMult);
+      document.getElementById('auto-cost').textContent = formatNumber(state.autoCost);
+      document.getElementById('buy-auto').disabled = state.money < state.autoCost;
+      document.getElementById('auto-mult-cost').textContent = formatNumber(state.autoMultCost);
+      document.getElementById('buy-auto-mult').disabled = state.money < state.autoMultCost;
+
+      // 自動工場
+      document.getElementById('factory-lv').textContent = state.factoryLv;
+      document.getElementById('factory-mult-badge').textContent = `×${state.factoryMult}`;
+      document.getElementById('factory-unit').textContent = formatNumber(10 * state.factoryMult);
+      document.getElementById('factory-cost').textContent = formatNumber(state.factoryCost);
+      document.getElementById('buy-factory').disabled = state.money < state.factoryCost;
+      document.getElementById('factory-mult-cost').textContent = formatNumber(state.factoryMultCost);
+      document.getElementById('buy-factory-mult').disabled = state.money < state.factoryMultCost;
+
+      // 投資ファンド
+      document.getElementById('fund-lv').textContent = state.fundLv;
+      document.getElementById('fund-mult-badge').textContent = `×${state.fundMult}`;
+      document.getElementById('fund-unit').textContent = formatNumber(50 * state.fundMult);
+      document.getElementById('fund-cost').textContent = formatNumber(state.fundCost);
+      document.getElementById('buy-fund').disabled = state.money < state.fundCost;
+      document.getElementById('fund-mult-cost').textContent = formatNumber(state.fundMultCost);
+      document.getElementById('buy-fund-mult').disabled = state.money < state.fundMultCost;
+    }
+
+    // --- エフェクト関数 ---
+
+    // 1. 浮き上がるテキスト（floating-text）
+    function spawnFloatingText(x, y, text, isCrit = false) {
+      const el = document.createElement('div');
+      el.className = isCrit ? 'floating-text critical' : 'floating-text';
+      el.textContent = text;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), isCrit ? 950 : 750);
+    }
+
+    // 2. カラフルなパーティクル（Web Animations API）
+    function spawnParticles(x, y, isCrit = false) {
+      const colors = isCrit
+        ? ['#f38ba8', '#f9e2af', '#ffffff', '#cba6f7']
+        : ['#a6e3a1', '#89b4fa', '#f9e2af', '#f38ba8', '#cba6f7'];
+      const count = isCrit ? 18 : 8;
+
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        if (isCrit) {
+          p.style.width = '10px';
+          p.style.height = '10px';
+        }
+        p.style.left = `${x}px`;
+        p.style.top = `${y}px`;
+        document.body.appendChild(p);
+
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const velocity = (isCrit ? 75 : 45) + Math.random() * (isCrit ? 85 : 55);
+        const dx = Math.cos(angle) * velocity;
+        const dy = Math.sin(angle) * velocity;
+
+        p.animate([
+          { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0)`, opacity: 0 }
+        ], {
+          duration: (isCrit ? 620 : 480) + Math.random() * 180,
+          easing: 'cubic-bezier(0, .9, .57, 1)'
+        }).onfinish = () => p.remove();
+      }
+    }
+
+    // 3. スコア金庫が弾む演出（pop）
+    function popScore(isCrit = false) {
+      const scoreEl = document.getElementById('score-wrapper');
+      scoreEl.classList.remove('pop', 'crit-pop');
+      void scoreEl.offsetWidth; // リフローで再トリガー
+      scoreEl.classList.add(isCrit ? 'crit-pop' : 'pop');
+      setTimeout(() => scoreEl.classList.remove('pop', 'crit-pop'), isCrit ? 220 : 110);
+    }
+
+    // 4. ショップ購入時のフラッシュ・バウンド演出
+    function flashShopItem(itemId) {
+      const el = document.getElementById(itemId);
+      el.classList.remove('bought');
+      void el.offsetWidth;
+      el.classList.add('bought');
+    }
+
+    // 5. 画面シェイク演出
+    function shakeScreen() {
+      const container = document.querySelector('.container');
+      container.classList.remove('shake');
+      void container.offsetWidth;
+      container.classList.add('shake');
+    }
+
+    // --- フィーバータイム & コンボ管理 ---
+    let comboCount = 0;
+    let lastClickTime = 0;
+    let feverGauge = 0; // 0 〜 100
+    let feverActive = false;
+    let feverTimeLeft = 0; // 秒
+    let puchunChanceLeft = 0; // ぷちゅん後の30%確変の残り回数
+    let puchunStreak = 0; // 連続ぷちゅん回数
+
+    function updateStUI() {
+      const banner = document.getElementById('st-banner');
+      const titleEl = document.getElementById('st-banner-title');
+      const container = document.querySelector('.container');
+      const clickBtn = document.getElementById('click-btn');
+
+      if (puchunChanceLeft > 0) {
+        banner.classList.add('active');
+        container.classList.add('st-active');
+        clickBtn.classList.add('st-active');
+        const streakText = puchunStreak >= 2 ? ` (${puchunStreak}連チャン!)` : '';
+        titleEl.textContent = `⚡ 確変中！あと ${puchunChanceLeft} 回${streakText} ⚡`;
+        clickBtn.textContent = `⚡ 稼ぐ！ (確変30% あと${puchunChanceLeft}回)`;
+      } else {
+        banner.classList.remove('active');
+        container.classList.remove('st-active');
+        clickBtn.classList.remove('st-active');
+        clickBtn.textContent = '稼ぐ！';
+      }
+    }
+
+    function updateFeverUI() {
+      const statusEl = document.getElementById('fever-status');
+      const comboEl = document.getElementById('combo-badge');
+      const barEl = document.getElementById('fever-bar-fill');
+      const container = document.querySelector('.container');
+
+      if (feverActive) {
+        statusEl.textContent = `🔥 FEVER TIME! ×5 (${feverTimeLeft.toFixed(1)}s)`;
+        statusEl.classList.add('active');
+        barEl.classList.add('active');
+        barEl.style.width = `${Math.max(0, (feverTimeLeft / 10) * 100)}%`;
+        container.classList.add('fever-active');
+      } else {
+        statusEl.textContent = '🔥 FEVER ゲージ';
+        statusEl.classList.remove('active');
+        barEl.classList.remove('active');
+        barEl.style.width = `${Math.min(100, feverGauge)}%`;
+        container.classList.remove('fever-active');
+      }
+
+      comboEl.textContent = comboCount >= 2 ? `${comboCount} COMBO!` : '';
+    }
+
+    // ランダム出現するボーナス宝箱
+    function spawnBonusChest() {
+      if (document.querySelector('.bonus-chest')) return;
+
+      const chest = document.createElement('div');
+      chest.className = 'bonus-chest';
+      chest.textContent = '🎁';
+      const x = 15 + Math.random() * 70; // 画面幅の15%〜85%
+      const y = 20 + Math.random() * 55; // 画面高の20%〜75%
+      chest.style.left = `${x}vw`;
+      chest.style.top = `${y}vh`;
+      document.body.appendChild(chest);
+
+      const removeTimer = setTimeout(() => {
+        if (chest.parentNode) chest.remove();
+      }, 6500);
+
+      chest.addEventListener('click', (e) => {
+        clearTimeout(removeTimer);
+        const bonus = Math.max(getClickPower() * 25, getCps() * 60, 100);
+        state.money += bonus;
+        playCritSound();
+        shakeScreen();
+        spawnFloatingText(e.clientX, e.clientY, `🎁 BONUS! +¥${formatNumber(bonus)}`, true);
+        spawnParticles(e.clientX, e.clientY, true);
+        popScore(true);
+        updateUI();
+        saveGame();
+        chest.remove();
+      });
+    }
+
+    function scheduleNextChest() {
+      const delay = 20000 + Math.random() * 20000; // 20〜40秒後
+      setTimeout(() => {
+        spawnBonusChest();
+        scheduleNextChest();
+      }, delay);
+    }
+
+    // --- イベント登録 ---
+
+    // 効果音 ON/OFF 切り替え
+    document.getElementById('sound-toggle').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      updateSoundUI();
+      if (state.soundEnabled) {
+        playClickSound();
+      }
+      saveGame();
+    });
+
+    // メイン「稼ぐ！」ボタン
+    document.getElementById('click-btn').addEventListener('click', (e) => {
+      const now = Date.now();
+      if (now - lastClickTime < 900) {
+        comboCount++;
+      } else {
+        comboCount = 1;
+      }
+      lastClickTime = now;
+
+      // フィーバーゲージ上昇（満タンで10秒間FEVER突入）
+      if (!feverActive) {
+        feverGauge = Math.min(100, feverGauge + 6);
+        if (feverGauge >= 100) {
+          feverActive = true;
+          feverTimeLeft = 10;
+          feverGauge = 0;
+          playFeverSound();
+          shakeScreen();
+        }
+      }
+
+      // クリティカル確率：通常20%（5回に1回）、フィーバー中は35%
+      // ぷちゅん確率：通常1%、確変中（ぷちゅん後の5プッシュ）は30%
+      const isStMode = puchunChanceLeft > 0;
+      const puchunRate = isStMode ? 0.30 : 0.01;
+      const isPuchun = Math.random() < puchunRate;
+
+      if (isPuchun) {
+        // ぷちゅん当選！次の5回を30%確変にセット（またはリセット）
+        puchunChanceLeft = 5;
+        puchunStreak = isStMode ? puchunStreak + 1 : 1;
+      } else if (isStMode) {
+        // 確変中にハズレたら残り回数を1減らす
+        puchunChanceLeft -= 1;
+        if (puchunChanceLeft <= 0) {
+          puchunStreak = 0;
+        }
+      }
+
+      const critChance = feverActive ? 0.35 : 0.2;
+      const isCrit = !isPuchun && Math.random() < critChance;
+      const feverMult = feverActive ? 5 : 1;
+      const mult = isPuchun ? 10000 : (isCrit ? 10 : 1);
+      const gain = getClickPower() * feverMult * mult;
+      state.money += gain;
+      updateUI();
+      updateFeverUI();
+      updateStUI();
+
+      // 座標取得（キーボード操作等で0になる場合のフォールバック付き）
+      let x = e.clientX;
+      let y = e.clientY;
+      if (x === 0 && y === 0) {
+        const rect = e.target.getBoundingClientRect();
+        x = rect.left + rect.width / 2;
+        y = rect.top + rect.height / 2;
+      }
+
+      if (isPuchun) {
+        triggerPuchunEffect(gain);
+        spawnParticles(x, y, true);
+        popScore(true);
+        saveGame();
+      } else {
+        if (isCrit) {
+          playCritSound();
+          shakeScreen();
+        } else {
+          playClickSound(comboCount);
+        }
+
+        const label = isCrit
+          ? `🎰 x10! +${formatNumber(gain)}`
+          : (feverActive ? `🔥 +${formatNumber(gain)}` : `+${formatNumber(gain)}`);
+        spawnFloatingText(x, y, label, isCrit);
+        spawnParticles(x, y, isCrit);
+        popScore(isCrit);
+      }
+    });
+
+    // クリック強化購入
+    document.getElementById('buy-click').addEventListener('click', () => {
+      if (state.money >= state.clickCost) {
+        state.money -= state.clickCost;
+        state.clickLv += 1;
+        state.clickPower += 1;
+        state.clickCost *= 1.3;
+        playBuySound();
+        flashShopItem('item-click');
+        updateUI();
+        saveGame();
+      }
+    });
+
+    document.getElementById('buy-click-mult').addEventListener('click', () => {
+      if (state.money >= state.clickMultCost) {
+        state.money -= state.clickMultCost;
+        state.clickMult *= 2;
+        state.clickMultCost *= 3.5;
+        playBuySound();
+        flashShopItem('item-click');
+        updateUI();
+        saveGame();
+      }
+    });
+
+    // 自動バイト購入
+    document.getElementById('buy-auto').addEventListener('click', () => {
+      if (state.money >= state.autoCost) {
+        state.money -= state.autoCost;
+        state.autoLv += 1;
+        state.autoCost *= 1.15;
+        playBuySound();
+        flashShopItem('item-auto');
+        updateUI();
+        saveGame();
+      }
+    });
+
+    document.getElementById('buy-auto-mult').addEventListener('click', () => {
+      if (state.money >= state.autoMultCost) {
+        state.money -= state.autoMultCost;
+        state.autoMult *= 2;
+        state.autoMultCost *= 3.5;
+        playBuySound();
+        flashShopItem('item-auto');
+        updateUI();
+        saveGame();
+      }
+    });
+
+    // 自動工場購入
+    document.getElementById('buy-factory').addEventListener('click', () => {
+      if (state.money >= state.factoryCost) {
+        state.money -= state.factoryCost;
+        state.factoryLv += 1;
+        state.factoryCost *= 1.2;
+        playBuySound();
+        flashShopItem('item-factory');
+        updateUI();
+        saveGame();
+      }
+    });
+
+    document.getElementById('buy-factory-mult').addEventListener('click', () => {
+      if (state.money >= state.factoryMultCost) {
+        state.money -= state.factoryMultCost;
+        state.factoryMult *= 2;
+        state.factoryMultCost *= 3.5;
+        playBuySound();
+        flashShopItem('item-factory');
+        updateUI();
+        saveGame();
+      }
+    });
+
+    // 投資ファンド購入
+    document.getElementById('buy-fund').addEventListener('click', () => {
+      if (state.money >= state.fundCost) {
+        state.money -= state.fundCost;
+        state.fundLv += 1;
+        state.fundCost *= 1.22;
+        playBuySound();
+        flashShopItem('item-fund');
+        updateUI();
+        saveGame();
+      }
+    });
+
+    document.getElementById('buy-fund-mult').addEventListener('click', () => {
+      if (state.money >= state.fundMultCost) {
+        state.money -= state.fundMultCost;
+        state.fundMult *= 2;
+        state.fundMultCost *= 3.5;
+        playBuySound();
+        flashShopItem('item-fund');
+        updateUI();
+        saveGame();
+      }
+    });
+
+    // データ初期化モーダル制御
+    const resetModal = document.getElementById('reset-modal');
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      resetModal.classList.add('active');
+    });
+
+    document.getElementById('modal-cancel').addEventListener('click', () => {
+      resetModal.classList.remove('active');
+    });
+
+    document.getElementById('modal-confirm').addEventListener('click', () => {
+      localStorage.removeItem(SAVE_KEY);
+      state = { ...defaultState };
+      updateSoundUI();
+      updateUI();
+      document.getElementById('save-status').textContent = 'データを初期化しました';
+      resetModal.classList.remove('active');
+    });
+
+    // --- ゲームループ・初期化 ---
+    loadGame();
+    updateSoundUI();
+    updateUI();
+    updateFeverUI();
+    updateStUI();
+    scheduleNextChest();
+
+    // 0.1秒ごとに自動増加・フィーバー＆コンボ減衰を反映
+    setInterval(() => {
+      const cps = getCps();
+      if (cps > 0) {
+        state.money += cps / 10;
+        updateUI();
+      }
+
+      if (feverActive) {
+        feverTimeLeft -= 0.1;
+        if (feverTimeLeft <= 0) {
+          feverActive = false;
+          feverTimeLeft = 0;
+        }
+        updateFeverUI();
+      } else {
+        if (feverGauge > 0) {
+          feverGauge = Math.max(0, feverGauge - 0.8);
+        }
+        if (comboCount > 0 && Date.now() - lastClickTime > 1200) {
+          comboCount = 0;
+        }
+        updateFeverUI();
+      }
+    }, 100);
+
+    // 5秒ごとに自動セーブ
+    setInterval(saveGame, 5000);
+  </script>
+</body>
+</html>
